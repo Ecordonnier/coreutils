@@ -143,6 +143,10 @@ fn test_tee_multiple_append_flags() {
 #[uutests::wasi_ignore(HostPathsNotVisible)]
 #[test]
 fn test_readonly() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let (at, mut ucmd) = at_and_ucmd!();
     let content_tee = "hello";
     let content_file = "world";
@@ -766,6 +770,10 @@ mod linux_only {
 
     #[test]
     fn test_permission_denied_clean() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
         new_ucmd!()
             .arg("/dev/mem")
             .fails_with_code(1)

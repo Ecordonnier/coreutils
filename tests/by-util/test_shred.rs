@@ -207,6 +207,10 @@ fn test_shred_empty() {
 #[test]
 #[cfg(all(unix, feature = "chmod"))]
 fn test_shred_fail_no_perm() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::path::Path;
 
     let scene = TestScenario::new(util_name!());
@@ -485,6 +489,10 @@ fn test_shred_trailing_slash_on_dir() {
 #[test]
 #[cfg(unix)]
 fn test_shred_inaccessible_file_reports_real_error() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // A file whose parent directory lacks search permission must not be
     // misreported as "No such file or directory": `Path::exists()` and
     // `Path::is_file()` collapse the permission error into `false`.

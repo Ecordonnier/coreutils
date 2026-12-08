@@ -397,6 +397,10 @@ fn test_n0_with_follow() {
 #[test]
 #[cfg(unix)]
 fn test_permission_denied() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::os::unix::fs::PermissionsExt;
 
     let ts = TestScenario::new(util_name!());
@@ -420,6 +424,10 @@ fn test_permission_denied() {
 #[test]
 #[cfg(unix)]
 fn test_permission_denied_multiple() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::os::unix::fs::PermissionsExt;
 
     let (at, mut ucmd) = at_and_ucmd!();

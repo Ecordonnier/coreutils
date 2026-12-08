@@ -990,6 +990,10 @@ fn test_touch_changes_time_of_file_in_stdout() {
 #[test]
 #[cfg(unix)]
 fn test_touch_permission_denied_error_msg() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let (at, mut ucmd) = at_and_ucmd!();
 
     let dirname = "dir_with_read_only_access";

@@ -147,6 +147,10 @@ fn test_create_fifo_with_umask() {
 
 #[test]
 fn test_create_fifo_permission_denied() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let scene = TestScenario::new(util_name!());
     let at = &scene.fixtures;
 

@@ -3403,6 +3403,10 @@ fn test_cp_conflicting_update() {
 #[test]
 #[cfg(any(target_os = "linux", target_os = "android"))]
 fn test_cp_reflink_insufficient_permission() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let (at, mut ucmd) = at_and_ucmd!();
 
     at.make_file("unreadable")
@@ -4281,6 +4285,10 @@ fn test_cp_recursive_char_device(#[case] flag: &str) {
 #[case::archive("-a")]
 #[cfg(unix)]
 fn test_cp_recursive_char_device_no_permission(#[case] flag: &str) {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     new_ucmd!()
         .args(&[flag, "/dev/null", "null2"])
         .fails()
@@ -4346,6 +4354,10 @@ fn test_cp_recursive_block_device(#[case] flag: &str) {
 #[test]
 #[cfg(unix)]
 fn test_cp_block_device_no_permission() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use nix::sys::stat::{Mode, SFlag, mknod as nix_mknod};
     let ts = TestScenario::new(util_name!());
     let at = &ts.fixtures;
@@ -5024,6 +5036,10 @@ fn test_copy_dir_preserve_readonly_source_with_files() {
 #[uutests::wasi_ignore(NoPermissionBits)]
 #[test]
 fn test_copy_dir_preserve_permissions_inaccessible_file() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // Create a directory that has some non-default permissions and
     // contains an inaccessible file.
     let (at, mut ucmd) = at_and_ucmd!();
@@ -5443,6 +5459,10 @@ fn test_cp_only_source_no_target() {
 
 #[test]
 fn test_cp_dest_no_permissions() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let ts = TestScenario::new(util_name!());
     let at = &ts.fixtures;
 
@@ -5462,6 +5482,10 @@ fn test_cp_dest_no_permissions() {
 #[cfg(not(wasi_runner))]
 #[test]
 fn test_cp_readonly_dest_with_reflink() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let ts = TestScenario::new(util_name!());
     let at = &ts.fixtures;
 
@@ -5507,6 +5531,10 @@ fn test_cp_readonly_dest_recursive() {
 /// Test copying to readonly file when another file exists
 #[test]
 fn test_cp_readonly_dest_with_existing_file() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let ts = TestScenario::new(util_name!());
     let at = &ts.fixtures;
 
@@ -5545,6 +5573,10 @@ fn test_cp_readonly_source() {
 /// Test readonly source and destination (should fail)
 #[test]
 fn test_cp_readonly_source_and_dest() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let ts = TestScenario::new(util_name!());
     let at = &ts.fixtures;
 

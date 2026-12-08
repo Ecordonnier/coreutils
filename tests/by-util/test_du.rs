@@ -1700,6 +1700,10 @@ fn test_du_total_time_before_epoch() {
 #[cfg(feature = "chmod")]
 #[test]
 fn test_du_no_permission() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let ts = TestScenario::new(util_name!());
     let at = &ts.fixtures;
 
@@ -1731,6 +1735,10 @@ fn test_du_no_permission() {
 #[cfg(feature = "chmod")]
 #[test]
 fn test_du_no_exec_permission() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let ts = TestScenario::new(util_name!());
     let at = &ts.fixtures;
 
@@ -2655,6 +2663,10 @@ fn test_du_safe_traversal_with_symlinks() {
 #[test]
 #[cfg(unix)]
 fn test_du_inaccessible_directory() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // tested by tests/du/no-x
     let ts = TestScenario::new(util_name!());
     let at = ts.fixtures.clone();

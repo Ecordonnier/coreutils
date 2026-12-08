@@ -540,6 +540,10 @@ fn test_chmod_reference_first_operand_before_its_parent_dir() {
 
 #[test]
 fn test_permission_denied() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let scene = TestScenario::new(util_name!());
     let at = &scene.fixtures;
 
@@ -560,6 +564,10 @@ fn test_permission_denied() {
 
 #[test]
 fn test_chmod_inaccessible_file_reports_permission_denied() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // Non-recursive chmod of a file whose metadata cannot be read because its
     // parent directory lacks search permission must report "Permission denied",
     // not "No such file or directory" (issue #9789). `Path::exists()` collapses
@@ -585,6 +593,10 @@ fn test_chmod_inaccessible_file_reports_permission_denied() {
 #[test]
 #[cfg(target_os = "linux")]
 fn test_chmod_readonly_filesystem() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let mut scene = TestScenario::new(util_name!());
 
     let mountpoint = "readonly_mount";
@@ -654,6 +666,10 @@ fn test_chmod_recursive_reports_real_error_below_operand() {
 #[test]
 #[allow(clippy::unreadable_literal)]
 fn test_chmod_recursive_correct_exit_code() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let (at, mut ucmd) = at_and_ucmd!();
 
     // create 3 folders to test on
@@ -695,6 +711,10 @@ fn test_chmod_hyper_recursive_directory_tree_does_not_fail() {
 #[test]
 #[allow(clippy::unreadable_literal)]
 fn test_chmod_recursive() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let (at, mut ucmd) = at_and_ucmd!();
     at.mkdir("a");
     at.mkdir("a/b");
@@ -735,6 +755,10 @@ fn test_chmod_recursive() {
 
 #[test]
 fn test_chmod_recursive_reports_every_unreadable_directory() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let (at, mut ucmd) = at_and_ucmd!();
     let dirs = ["d/a", "d/b", "d/c"];
     for dir in dirs {
@@ -755,6 +779,10 @@ fn test_chmod_recursive_reports_every_unreadable_directory() {
 
 #[test]
 fn test_chmod_recursive_quiet_unreadable_directory() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // -f hides the diagnostic; the failure still sets the exit status.
     let (at, mut ucmd) = at_and_ucmd!();
     at.mkdir_all("d/a/y");
@@ -769,6 +797,10 @@ fn test_chmod_recursive_quiet_unreadable_directory() {
 
 #[test]
 fn test_chmod_recursive_verbose_unreadable_directory() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let scene = TestScenario::new(util_name!());
     let at = &scene.fixtures;
     at.mkdir_all("d/a/y");
@@ -2234,6 +2266,10 @@ fn test_chmod_reports_every_failing_operand() {
 
 #[test]
 fn test_chmod_colored_output() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // Test colored help message
     new_ucmd!()
         .arg("--help")

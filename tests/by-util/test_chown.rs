@@ -110,6 +110,10 @@ fn test_chown_fakeroot() {
 
 #[test]
 fn test_chown_only_owner() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // test chown username file.txt
 
     let scene = TestScenario::new(util_name!());
@@ -147,6 +151,10 @@ fn test_chown_only_owner() {
 
 #[test]
 fn test_chown_only_owner_colon() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // test chown username: file.txt
 
     let scene = TestScenario::new(util_name!());
@@ -401,6 +409,10 @@ fn test_chown_failed_stdout() {
 #[test]
 #[cfg(not(target_os = "openbsd"))]
 fn test_chown_owner_group() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // test chown username:group file.txt
 
     let scene = TestScenario::new(util_name!());
@@ -561,6 +573,10 @@ fn test_chown_only_group() {
 
 #[test]
 fn test_chown_only_user_id() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // test chown 1111 file.txt
 
     let scene = TestScenario::new(util_name!());
@@ -719,6 +735,10 @@ fn test_chown_only_group_id_nonexistent_group() {
 #[test]
 #[cfg(not(target_os = "openbsd"))]
 fn test_chown_owner_group_id() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // test chown 1111:1111 file.txt
 
     let scene = TestScenario::new(util_name!());
@@ -779,6 +799,10 @@ fn test_chown_owner_group_id() {
 #[test]
 #[cfg(not(target_os = "openbsd"))]
 fn test_chown_owner_group_mix() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     // test chown 1111:group file.txt
 
     let scene = TestScenario::new(util_name!());

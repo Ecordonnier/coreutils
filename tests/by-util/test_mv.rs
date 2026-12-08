@@ -1606,6 +1606,10 @@ fn test_mv_verbose() {
 #[cfg(any(target_os = "linux", target_os = "android"))] // mkdir does not support -m on windows. Freebsd doesn't return a permission error either.
 #[cfg(feature = "mkdir")]
 fn test_mv_permission_error() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let scene = TestScenario::new("mkdir");
     let folder1 = "bar";
     let folder2 = "foo";
@@ -1756,6 +1760,10 @@ fn test_mv_rename_error_names_source_and_target() {
 #[test]
 #[cfg(unix)]
 fn test_mv_rename_error_permission_denied_names_paths() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     let scene = TestScenario::new(util_name!());
     let at = &scene.fixtures;
     at.touch("a");
@@ -2926,6 +2934,10 @@ fn test_special_file_different_filesystem() {
 #[test]
 #[cfg(target_os = "linux")]
 fn test_mv_cross_device_permission_denied() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::fs::{set_permissions, write};
     use std::os::unix::fs::PermissionsExt;
     use tempfile::TempDir;

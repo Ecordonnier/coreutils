@@ -65,6 +65,10 @@ fn test_sync_data_but_not_file() {
 #[cfg(any(target_os = "linux", target_os = "android"))]
 #[test]
 fn test_sync_no_permission_dir() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::os::unix::fs::PermissionsExt as _;
     use uutests::util::TestScenario;
     use uutests::util_name;

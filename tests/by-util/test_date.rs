@@ -850,6 +850,10 @@ fn test_date_for_non_existing_file() {
 #[test]
 #[cfg(unix)]
 fn test_date_for_no_permission_file() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::os::unix::fs::PermissionsExt;
     const FILE: &str = "file-no-perm-1";
 

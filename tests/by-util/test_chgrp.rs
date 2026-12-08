@@ -338,6 +338,10 @@ fn test_no_change() {
 #[test]
 #[cfg(not(target_vendor = "apple"))]
 fn test_permission_denied() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::os::unix::prelude::PermissionsExt;
 
     if let Some(group) = getgroups().unwrap().first() {
@@ -356,6 +360,10 @@ fn test_permission_denied() {
 #[test]
 #[cfg(not(target_vendor = "apple"))]
 fn test_subdir_permission_denied() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::os::unix::prelude::PermissionsExt;
 
     if let Some(group) = getgroups().unwrap().first() {
@@ -671,6 +679,10 @@ fn test_chgrp_recursive_on_file() {
 
 #[test]
 fn test_chgrp_exit_code_not_being_overwritten_by_last_file() {
+    if rustix::process::geteuid().is_root() {
+        // permission checks are bypassed when running as root
+        return;
+    }
     use std::os::unix::prelude::PermissionsExt;
 
     let current_gid = getegid().as_raw();
