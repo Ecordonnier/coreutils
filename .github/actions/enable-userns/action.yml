@@ -1,0 +1,15 @@
+name: Enable unprivileged user namespaces
+description: >-
+  Ubuntu >= 24.04 denies unprivileged user namespaces by default
+  (kernel.apparmor_restrict_unprivileged_userns=1), which makes tests
+  using `unshare -rm` silently skip. Some of them, like
+  coreutils_kernel_6_3_lacks_prctl_bad_proc, also require `strace`.
+runs:
+  using: composite
+  steps:
+    - name: sysctl
+      shell: bash
+      run: |
+        sudo sysctl -w kernel.unprivileged_userns_clone=1 \
+          || echo "kernel.unprivileged_userns_clone not present on this kernel"
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

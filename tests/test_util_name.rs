@@ -510,6 +510,20 @@ fn coreutils_kernel_6_3_lacks_prctl_bad_proc() {
     use std::process::Command;
     // Don't care about intentionally hijacked /proc/self/exe, but care about the case VM accidentally saw host's /proc
     let template = "mount -t tmpfs tmpfs /proc && mkdir -p /proc/self && ln -s /dev/null /proc/self/exe && strace -e trace=prctl -e fault=prctl {cmd} --version";
+    if !uutests::util::unshare_mountable() {
+        eprintln!("TEST SKIPPED: unshare -rm failed");
+        // Containers deny user namespaces via seccomp. The workflows enable
+        // them on the native pull_request CI jobs (see
+        // .github/actions/enable-userns), so a failure there means this test
+        // silently runs nowhere again.
+        assert!(
+            !uutests::util::is_ci()
+                || std::env::var_os("GITHUB_EVENT_NAME").is_some_and(|e| e != "pull_request")
+                || std::path::Path::new("/.dockerenv").exists(),
+            "unshare -rm failed on CI; enable unprivileged user namespaces (see .github/actions/enable-userns)"
+        );
+        return;
+    }
     if !Command::new("unshare")
         .args(["-rm", "sh", "-c"])
         .arg(template.replace("{cmd}", "strace"))
