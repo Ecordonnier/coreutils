@@ -264,3 +264,6 @@ charmap
 hijri
 ctype
 clocale
+userns # kernel.apparmor_restrict_unprivileged_userns (user namespace)
+seccomp # secure computing mode (kernel facility)
+ETXTBSY # errno: text file busy
