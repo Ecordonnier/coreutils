@@ -3,7 +3,7 @@
 // For the full copyright and license information, please view the LICENSE
 // file that was distributed with this source code.
 
-// spell-checker:ignore backport Ioctl absolutized linkat symlinkat renameat unlinkat openat urandom NOFOLLOW CLOEXEC RDONLY unguessability
+// spell-checker:ignore backport Ioctl absolutized linkat symlinkat renameat unlinkat openat urandom NOFOLLOW CLOEXEC RDONLY unguessability FDCWD dirfd
 
 //! Set of functions to manage regular files, special files, and links.
 
@@ -1178,10 +1178,11 @@ pub fn get_filename(file: &Path) -> Option<&str> {
 pub fn replace_link(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> {
     #[cfg(all(unix, not(target_os = "redox")))]
     {
-        use rustix::fs::{AtFlags, CWD, Mode, OFlags, openat, renameat, unlinkat};
-        use std::ffi::OsStr;
+        use std::ffi::{CString, OsStr};
         use std::io::Read;
+        use std::os::fd::{AsRawFd as _, OwnedFd};
         use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::io::FromRawFd;
 
         // GNU's template is `CuXXXXXX`: a 2-char prefix plus 6 random chars
         // from a 62-char alphabet. The ~3% modulo bias per slot is irrelevant
@@ -1189,7 +1190,7 @@ pub fn replace_link(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> 
         const ALPHABET: &[u8; 62] =
             b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-        match link_at(target, CWD, dest.as_os_str(), symbolic) {
+        match link_at::<&OwnedFd>(target, None, dest.as_os_str(), symbolic) {
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
             res => return res,
         }
@@ -1203,12 +1204,31 @@ pub fn replace_link(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> 
             .ok_or_else(|| Error::new(ErrorKind::InvalidInput, "invalid link path"))?;
         // No NOFOLLOW: the parent may be a symlink to a directory, which the
         // create attempt above already followed.
-        let dir = openat(
-            CWD,
-            parent,
-            OFlags::DIRECTORY | OFlags::RDONLY | OFlags::CLOEXEC,
-            Mode::empty(),
-        )?;
+        // SAFETY: the path is a NUL-terminated copy of a valid OsStr, the
+        // flags only open an existing directory read-only, and a negative
+        // return value is turned into an error instead of being used as an
+        // fd. Go through the libc `openat()` symbol, which LD_PRELOAD
+        // interposers wrap: with a raw syscall, pseudo would not know the
+        // fd and could not resolve the relative names used below.
+        let dir = {
+            let parent = parent.as_os_str().as_bytes();
+            let c_parent = CString::new(parent)
+                .map_err(|_| Error::new(ErrorKind::InvalidInput, "invalid link path"))?;
+            let fd = unsafe {
+                libc::openat(
+                    libc::AT_FDCWD,
+                    c_parent.as_ptr(),
+                    libc::O_DIRECTORY | libc::O_RDONLY | libc::O_CLOEXEC,
+                )
+            };
+            if fd < 0 {
+                return Err(Error::last_os_error());
+            }
+            // SAFETY: the fd is a freshly opened descriptor that nothing
+            // else owns; OwnedFd closes it through the libc `close()`
+            // symbol, which interposers also wrap.
+            unsafe { OwnedFd::from_raw_fd(fd) }
+        };
         let mut urandom = fs::File::open("/dev/urandom")?;
 
         for _ in 0..32 {
@@ -1220,13 +1240,29 @@ pub fn replace_link(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> 
             }
             let tmp = OsStr::from_bytes(&name);
 
-            match link_at(target, &dir, tmp, symbolic) {
+            match link_at(target, Some(&dir), tmp, symbolic) {
                 Ok(()) => {
-                    let renamed = renameat(&dir, tmp, &dir, basename);
+                    // SAFETY: `dir` is a valid open directory descriptor and
+                    // both names are NUL-terminated copies of valid OsStr
+                    // values; the return values are checked.
+                    let c_tmp = CString::new(tmp.as_bytes())
+                        .map_err(|_| Error::new(ErrorKind::InvalidInput, "invalid link path"))?;
+                    let c_dest = CString::new(basename.as_bytes())
+                        .map_err(|_| Error::new(ErrorKind::InvalidInput, "invalid link path"))?;
+                    let dirfd = dir.as_raw_fd();
+                    let renamed =
+                        if unsafe { libc::renameat(dirfd, c_tmp.as_ptr(), dirfd, c_dest.as_ptr()) }
+                            != 0
+                        {
+                            Err(Error::last_os_error())
+                        } else {
+                            Ok(())
+                        };
                     // Renaming onto an existing link to the same inode is a
                     // no-op, which leaves the temp behind.
-                    let _ = unlinkat(&dir, tmp, AtFlags::empty());
-                    return renamed.map_err(Into::into);
+                    // SAFETY: same descriptors and names as the rename above.
+                    unsafe { libc::unlinkat(dirfd, c_tmp.as_ptr(), 0) };
+                    return renamed;
                 }
                 Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
                 Err(e) => return Err(e),
@@ -1251,17 +1287,36 @@ pub fn replace_link(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> 
     }
 }
 
-/// `symlinkat`/`linkat` relative to an open directory.
+/// `symlinkat`/`linkat` relative to an open directory, or to the current
+/// directory when `dir` is `None`.
+///
+/// Goes through the libc `symlinkat()`/`linkat()` symbols, which `LD_PRELOAD`
+/// interposers such as pseudo wrap: a raw syscall would bypass them and
+/// leave them with a database out of step with the filesystem.
 #[cfg(all(unix, not(target_os = "redox")))]
-fn link_at<Fd: AsFd>(target: &Path, dir: Fd, name: &OsStr, symbolic: bool) -> IOResult<()> {
-    use rustix::fs::{AtFlags, CWD, linkat, symlinkat};
+fn link_at<Fd: AsFd>(target: &Path, dir: Option<Fd>, name: &OsStr, symbolic: bool) -> IOResult<()> {
+    use std::ffi::CString;
+    use std::os::fd::AsRawFd;
+    use std::os::unix::ffi::OsStrExt;
 
-    if symbolic {
-        symlinkat(target, dir, name).map_err(Into::into)
+    let dirfd = dir.map_or(libc::AT_FDCWD, |d| d.as_fd().as_raw_fd());
+    let c_target = CString::new(target.as_os_str().as_bytes())
+        .map_err(|_| Error::new(ErrorKind::InvalidInput, "invalid link path"))?;
+    let c_name = CString::new(name.as_bytes())
+        .map_err(|_| Error::new(ErrorKind::InvalidInput, "invalid link path"))?;
+    // SAFETY: both paths are NUL-terminated copies of valid OsStr values,
+    // the descriptor is a valid open directory or AT_FDCWD, and the return
+    // value is checked. Flags of 0 match `std::fs::hard_link`: the source
+    // is not dereferenced.
+    let rc = if symbolic {
+        unsafe { libc::symlinkat(c_target.as_ptr(), dirfd, c_name.as_ptr()) }
     } else {
-        // `AtFlags::empty()` matches `std::fs::hard_link`: not dereferenced.
-        linkat(CWD, target, dir, name, AtFlags::empty()).map_err(Into::into)
+        unsafe { libc::linkat(libc::AT_FDCWD, c_target.as_ptr(), dirfd, c_name.as_ptr(), 0) }
+    };
+    if rc != 0 {
+        return Err(Error::last_os_error());
     }
+    Ok(())
 }
 
 #[cfg(any(windows, target_os = "redox", target_os = "wasi"))]
