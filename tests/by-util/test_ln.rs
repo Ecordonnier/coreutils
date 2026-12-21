@@ -1808,7 +1808,7 @@ fn test_ln_force_concurrent_destination() {
         handles.push(thread::spawn(move || {
             for _ in 0..50 {
                 let out = std::process::Command::new(&bin_path)
-                    .args(["ln", "-sf", &src, &dst])
+                    .args(&["ln", "-sf", &src, &dst])
                     .output()
                     .expect("failed to spawn ln");
                 assert!(
@@ -1824,4 +1824,34 @@ fn test_ln_force_concurrent_destination() {
     }
 
     assert_eq!(at.resolve_link("link"), "file");
+}
+
+/// `ln -f` replaces the destination through a temporary name and a
+/// rename, and those calls must go through the libc symbols so that
+/// LD_PRELOAD interposers such as pseudo can track the new link: with
+/// raw syscalls, pseudo does not know the link and reports the real
+/// owner instead of the fake one.
+#[test]
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn test_ln_force_replace_pseudo() {
+    let Some((prefix, state)) = uutests::util::pseudo_test_env() else {
+        // pseudo is not available
+        return;
+    };
+    let scene = TestScenario::new(util_name!());
+    // Created outside pseudo, so that pseudo has no database entry for
+    // it and the replacement is what records the new link.
+    scene.fixtures.touch("link");
+    let coreutils = uutests::util::get_tests_binary();
+    scene
+        .cmd("pseudo")
+        .env("PSEUDO_PREFIX", prefix)
+        .env("PSEUDO_LOCALSTATEDIR", state)
+        .args(&[
+            "sh",
+            "-c",
+            &format!("echo hi > f; {coreutils} ln -sf f link && {coreutils} stat -c %U link"),
+        ])
+        .succeeds()
+        .stdout_only("root\n");
 }
